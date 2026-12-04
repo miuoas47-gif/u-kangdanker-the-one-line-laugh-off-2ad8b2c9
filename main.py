@@ -1,55 +1,38 @@
 #!/usr/bin/env python3
-"""The One-Line Laugh-Off entry.
+"""The One-Line Laugh-Off entry for make.fun.
 
-Writes a single funny line to $MAKEFUN_OUTPUT_DIR/entry.txt
-(falling back to /output), then validates it against the gate:
-UTF-8 text, 1 to 200 characters, not only whitespace, one line.
+The entry is one funny line of text on any topic, short enough to
+read in a breath and whole enough to land on its own. This program
+writes that line, and nothing else, to entry.txt in the output
+folder the grader provides (MAKEFUN_OUTPUT_DIR, falling back to a
+local ./output folder), then prints it.
 
-Stdlib only, no network, no arguments, deterministic.
+The line is fixed, so the run is deterministic: no clock, no
+randomness, no network, and the process always exits zero.
 """
 
-import os
-import sys
+from os import environ
+from pathlib import Path
 
-LINE = "I downloaded a meditation app, and now my anxiety has push notifications."
-
-
-def main() -> int:
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
-    os.makedirs(out_dir, exist_ok=True)
-    path = os.path.join(out_dir, "entry.txt")
-
-    # Gate validation before writing: one line, 1-200 chars, not only whitespace.
-    if "\n" in LINE or "\r" in LINE:
-        print("error: entry must be a single line", file=sys.stderr)
-        return 1
-    if not 1 <= len(LINE) <= 200:
-        print(f"error: entry is {len(LINE)} chars, must be 1-200", file=sys.stderr)
-        return 1
-    if not LINE.strip():
-        print("error: entry must not be only whitespace", file=sys.stderr)
-        return 1
-
-    with open(path, "w", encoding="utf-8", newline="") as f:
-        f.write(LINE)
-
-    # Read-back verification: the file must hold exactly the line,
-    # and the written text must itself pass the gate.
-    with open(path, "r", encoding="utf-8") as f:
-        written = f.read()
-    if written != LINE:
-        print("error: read-back mismatch", file=sys.stderr)
-        return 1
-    if not 1 <= len(written) <= 200 or not written.strip():
-        print("error: written entry fails the gate", file=sys.stderr)
-        return 1
-    if written.count("\n") or written.count("\r"):
-        print("error: written entry is not a single line", file=sys.stderr)
-        return 1
-
-    print(f"Wrote {len(LINE)}-character entry to {path}: {LINE}")
-    return 0
+LINE = "My toaster has two settings: bread, and a surprise smoke alarm test."
 
 
-if __name__ == "__main__":
-    raise SystemExit(main())
+def entry_path() -> Path:
+    """Return the entry.txt path inside the output folder, making it first."""
+    out = environ.get("MAKEFUN_OUTPUT_DIR") or "output"
+    folder = Path(out)
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder / "entry.txt"
+
+
+def main() -> None:
+    """Write the line to entry.txt and print it."""
+    if not LINE.strip() or "\n" in LINE.strip():
+        raise ValueError("entry must be exactly one non-empty line")
+    target = entry_path()
+    target.write_text(LINE + "\n", encoding="utf-8")
+    target.chmod(0o644)
+    print(LINE)
+
+
+main()
